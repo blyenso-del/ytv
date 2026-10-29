@@ -81,6 +81,22 @@ class TVListModel(private val name: String, private val groupIndex: Int) : ViewM
         version++
     }
 
+    fun removeTVModel(title: String) {
+        if (tvListValue.isEmpty()) {
+            return
+        }
+
+        val index = tvListValue.indexOfFirst { it.tv.title == title }
+        if (index != -1) {
+            _tvList.value = tvListValue.toMutableList().apply {
+                removeAt(index)
+            }
+
+            _removed.value = Pair(index, version)
+            version++
+        }
+    }
+
     fun removeTVModel(id: Int) {
         if (tvListValue.isEmpty()) {
             return
@@ -102,7 +118,7 @@ class TVListModel(private val name: String, private val groupIndex: Int) : ViewM
             _tvList.value = mutableListOf(tvModel)
         }
 
-        val index = tvListValue.indexOfFirst { it.tv.id == tvModel.tv.id }
+        val index = tvListValue.indexOfFirst { it.tv.title == tvModel.tv.title }
         if (index == -1) {
             _tvList.value = tvListValue.toMutableList().apply {
                 add(tvModel)

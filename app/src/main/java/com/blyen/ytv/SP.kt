@@ -27,6 +27,7 @@ object SP {
     private const val KEY_COMPACT_MENU = "compact_menu"
     private const val KEY_LIKE = "like"
     private const val KEY_LIKE_ORDERED = "like_ordered"
+    private const val KEY_LIKE_TITLES = "like_titles"
     private const val KEY_PROXY = "proxy"
     private const val KEY_VERSION = "version"
     private const val KEY_LOG_TIMES = "log_times"
@@ -166,67 +167,51 @@ object SP {
             }
         }
 
-    private var cachedFavorites: MutableList<Int>? = null
+    private var cachedFavoriteTitles: MutableList<String>? = null
 
     @Synchronized
-    fun getFavoriteIds(): List<Int> {
-        cachedFavorites?.let { return it }
-        val json = sp.getString(KEY_LIKE_ORDERED, null)
+    fun getFavoriteTitles(): List<String> {
+        cachedFavoriteTitles?.let { return it }
+        val json = sp.getString(KEY_LIKE_TITLES, null)
         if (json != null) {
             val list = try {
-                gson.fromJson(json, Array<Int>::class.java)?.toMutableList() ?: mutableListOf()
+                gson.fromJson(json, Array<String>::class.java)?.toMutableList() ?: mutableListOf()
             } catch (e: Exception) {
                 mutableListOf()
             }
-            cachedFavorites = list
+            cachedFavoriteTitles = list
             return list
         }
-
-        val oldSet = try {
-            sp.getStringSet(KEY_LIKE, null)
-        } catch (e: Exception) {
-            null
-        }
-
-        if (!oldSet.isNullOrEmpty()) {
-            val migrated = oldSet.mapNotNull { it.toIntOrNull() }.toMutableList()
-            cachedFavorites = migrated
-            val newJson = gson.toJson(migrated)
-            sp.edit {
-                putString(KEY_LIKE_ORDERED, newJson)
-                remove(KEY_LIKE)
-            }
-            return migrated
-        }
-
-        val empty = mutableListOf<Int>()
-        cachedFavorites = empty
+        val empty = mutableListOf<String>()
+        cachedFavoriteTitles = empty
         return empty
     }
 
     @Synchronized
-    fun setFavoriteIds(list: List<Int>) {
-        cachedFavorites = list.toMutableList()
+    fun setFavoriteTitles(list: List<String>) {
+        cachedFavoriteTitles = list.toMutableList()
         val json = gson.toJson(list)
-        sp.edit { putString(KEY_LIKE_ORDERED, json) }
+        sp.edit { putString(KEY_LIKE_TITLES, json) }
     }
 
     @Synchronized
-    fun getLike(id: Int): Boolean {
-        return getFavoriteIds().contains(id)
+    fun getLike(title: String): Boolean {
+        if (title.isBlank()) return false
+        return getFavoriteTitles().contains(title)
     }
 
     @Synchronized
-    fun setLike(id: Int, liked: Boolean) {
-        val list = getFavoriteIds().toMutableList()
+    fun setLike(title: String, liked: Boolean) {
+        if (title.isBlank()) return
+        val list = getFavoriteTitles().toMutableList()
         if (liked) {
-            if (!list.contains(id)) {
-                list.add(id)
+            if (!list.contains(title)) {
+                list.add(title)
             }
         } else {
-            list.removeAll { it == id }
+            list.removeAll { it == title }
         }
-        setFavoriteIds(list)
+        setFavoriteTitles(list)
     }
 
     var proxy: String?

@@ -328,7 +328,15 @@ class MainViewModel : ViewModel() {
         }
 
         return webviewMap.values.mapIndexed { index, tvs ->
-            val uris = tvs.flatMap { it.uris }.distinct()
+            val uris = tvs.flatMap { it.uris }.distinct().sortedByDescending { uri ->
+                            when {
+                                uri.contains("223.112.114.228") -> 100
+                                uri.contains("219.147.245.238") -> 100
+                                uri.contains("120.198.95.220") -> -10
+                                uri.contains("124.228.160.112") -> -20
+                                else -> 0
+                            }
+                        }
             val first = tvs[0]
             TV(
                 id = first.id,
@@ -524,7 +532,15 @@ class MainViewModel : ViewModel() {
                     }
 
                     tvMap.values.map { tvs ->
-                        val uris = tvs.flatMap { it.uris }.distinct()
+                        val uris = tvs.flatMap { it.uris }.distinct().sortedByDescending { uri ->
+                            when {
+                                uri.contains("223.112.114.228") -> 100
+                                uri.contains("219.147.245.238") -> 100
+                                uri.contains("120.198.95.220") -> -10
+                                uri.contains("124.228.160.112") -> -20
+                                else -> 0
+                            }
+                        }
                         TV(
                             id = -1,
                             name = tvs[0].name,
@@ -566,7 +582,7 @@ class MainViewModel : ViewModel() {
             // 生成 IPTV TVModel
             val iptvModels = iptvList.mapIndexed { index, tv ->
                 TVModel(tv.copy(id = index)).apply {
-                    setLike(SP.getLike(index))
+                    setLike(SP.getLike(tv.title))
                     setGroupIndex(2)
                     listIndex = index
                 }
@@ -575,7 +591,7 @@ class MainViewModel : ViewModel() {
             // 生成 WebView TVModel（主线程构造：TVModel init 里 setValue LiveData 必须在主线程）
             val webviewModels = webviewList.mapIndexed { index, tv ->
                 TVModel(tv).apply {
-                    setLike(SP.getLike(tv.id))
+                    setLike(SP.getLike(tv.title))
                     setGroupIndex(2)
                     listIndex = index + iptvList.size
                 }
@@ -598,7 +614,7 @@ class MainViewModel : ViewModel() {
             listModelNew.forEachIndexed { index, tvModel ->
                 tvModel.listIndex = index
                 tvModel.tv = tvModel.tv.copy(id = index, number = index + 1)
-                tvModel.setLike(SP.getLike(index))
+                tvModel.setLike(SP.getLike(tvModel.tv.title))
             }
 
             val groupMap = mutableMapOf<String, MutableList<TVModel>>()
@@ -624,9 +640,9 @@ class MainViewModel : ViewModel() {
             groupModel.tvGroupValue[1].setTVListModel(listModelNew)
 
             // 填充收藏列表（按用户收藏的先后顺序排列）
-            val favoriteIds = SP.getFavoriteIds()
-            val favorites = favoriteIds.mapNotNull { favId ->
-                listModelNew.find { it.tv.id == favId }
+            val favoriteTitles = SP.getFavoriteTitles()
+            val favorites = favoriteTitles.mapNotNull { favTitle ->
+                listModelNew.find { it.tv.title == favTitle }
             }
             groupModel.getFavoritesList()?.setTVListModel(favorites)
 

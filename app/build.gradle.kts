@@ -60,7 +60,7 @@ android {
             )
             buildConfigField("boolean", "ENABLE_LOG", "true")
             buildConfigField("boolean", "PLAYBACK_ONLY", "true")
-            buildConfigField("String", "CHANNELS_URL", "\"asset://live.m3u\"")
+            buildConfigField("String", "CHANNELS_URL", "\"https://ytv1.ccwu.cc/output/live.m3u\"")
         }
     }
 
@@ -96,7 +96,7 @@ android {
 }
 
 fun getVersionName(): String {
-    return "0.5"
+    return "0.5.3"
 }
 
 fun getVersionCode(): Int {

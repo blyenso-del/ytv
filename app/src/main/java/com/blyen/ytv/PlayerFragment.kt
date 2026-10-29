@@ -348,6 +348,7 @@ class PlayerFragment : Fragment() {
                     try {
                         tv.nextVideo()
                         tv.confirmVideoIndex()
+                        showSourceInfo(tv)
                         play(tv, force = true)
                     } catch (e: Exception) {
                         Log.e(TAG, "webview timeout next line: ${e.message}")
@@ -389,6 +390,7 @@ class PlayerFragment : Fragment() {
                 try {
                     tv.nextVideo()
                     tv.confirmVideoIndex()
+                    showSourceInfo(tv)
                     play(tv, force = true)
                 } catch (e: Exception) {
                     Log.e(TAG, "timeout next line: ${e.message}")
@@ -875,6 +877,7 @@ class PlayerFragment : Fragment() {
                         if (!tv.isLastVideo()) {
                             tv.nextVideo()
                             tv.confirmVideoIndex()
+                            showSourceInfo(tv)
                             tv.retryTimes = 0
                             play(tv, force = true)
                         } else {
@@ -908,6 +911,7 @@ class PlayerFragment : Fragment() {
                     if (!tv.isLastVideo()) {
                         tv.nextVideo()
                         tv.confirmVideoIndex()
+                        showSourceInfo(tv)
                         tv.retryTimes = 0
                         play(tv, force = true)
                         return
@@ -1073,7 +1077,7 @@ class PlayerFragment : Fragment() {
                                         finished = stableSource.finished
                                     )
                                 ).apply {
-                                    setLike(SP.getLike(stableSource.id))
+                                    setLike(SP.getLike(stableSource.title))
                                     setGroupIndex(2)
                                     listIndex = 0
                                 }
@@ -1559,6 +1563,7 @@ class PlayerFragment : Fragment() {
                 if (!tvModel.isLastVideo()) {
                     tvModel.nextVideo()
                     tvModel.confirmVideoIndex()
+                    showSourceInfo(tvModel)
                     play(tvModel, force = true)
                 } else {
                     val next = viewModel.groupModel.getNext()
@@ -1841,6 +1846,12 @@ class PlayerFragment : Fragment() {
         abortCurrentPlayback("onDestroyView")
         _binding = null
         super.onDestroyView()
+    }
+
+    private fun showSourceInfo(tv: TVModel) {
+        val total = tv.tv.uris.count { it.isNotBlank() }
+        val cur = tv.videoIndexValue + 1
+        (activity as? MainActivity)?.showSourceInfo(cur, total)
     }
 
     companion object {

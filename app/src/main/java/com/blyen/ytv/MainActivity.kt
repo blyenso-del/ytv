@@ -438,14 +438,14 @@ class MainActivity : AppCompatActivity() {
             }
 
             tvModel.like.observe(this) { _ ->
-                if (tvModel.like.value != null && tvModel.tv.id != -1) {
+                if (tvModel.like.value != null && tvModel.tv.title.isNotBlank()) {
                     val liked = tvModel.like.value as Boolean
                     if (liked) {
                         viewModel.groupModel.getFavoritesList()?.replaceTVModel(tvModel)
                     } else {
-                        viewModel.groupModel.getFavoritesList()?.removeTVModel(tvModel.tv.id)
+                        viewModel.groupModel.getFavoritesList()?.removeTVModel(tvModel.tv.title)
                     }
-                    SP.setLike(tvModel.tv.id, liked)
+                    SP.setLike(tvModel.tv.title, liked)
                 }
             }
         }
@@ -960,11 +960,11 @@ class MainActivity : AppCompatActivity() {
         Log.d(TAG, "sourceDown: switched to source ${tvModel.videoIndexValue + 1}, uris: ${tvModel.tv.uris.size}")
     }
 
-    private fun showSourceInfo(sourceIndex: Int, totalSources: Int) {
+    fun showSourceInfo(sourceIndex: Int, totalSources: Int) {
         val toast = Toast.makeText(
             this,
             "线路 $sourceIndex / $totalSources",
-            Toast.LENGTH_LONG
+            Toast.LENGTH_SHORT
         )
         val textView = toast.view?.findViewById<TextView>(android.R.id.message)
         textView?.textSize = 30f
@@ -973,7 +973,7 @@ class MainActivity : AppCompatActivity() {
 
         handler.postDelayed({
             toast.cancel()
-        }, 5000)
+        }, 3000)
     }
 
     fun menuActive() {

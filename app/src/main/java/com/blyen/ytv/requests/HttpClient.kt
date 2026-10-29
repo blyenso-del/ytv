@@ -100,11 +100,10 @@ object HttpClient {
         sslContext.init(null, arrayOf(trustManager), java.security.SecureRandom())
 
         return OkHttpClient.Builder()
-            // 媒体流超时不宜过长，否则坏源会长时间占连接/内存
+            // 媒体流超时不宜过长，否则坏源会长时间占连接/内存；不设全局 callTimeout，避免 FLV/渐进式直播流被掐断
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
             .writeTimeout(8, TimeUnit.SECONDS)
-            .callTimeout(20, TimeUnit.SECONDS)
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .hostnameVerifier { _, _ -> true }
             .connectionSpecs(listOf(ConnectionSpec.COMPATIBLE_TLS, ConnectionSpec.CLEARTEXT))

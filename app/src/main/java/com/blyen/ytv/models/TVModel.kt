@@ -24,6 +24,7 @@ import kotlin.math.min
 import android.util.Log
 
 class TVModel(var tv: TV) : ViewModel() {
+    var resolvedVideoUrl: String? = null
     var retryTimes = 0
     var retryMaxTimes = 10
 
@@ -49,6 +50,7 @@ class TVModel(var tv: TV) : ViewModel() {
     }
 
     fun setVideoIndex(index: Int) {
+        resolvedVideoUrl = null
         _videoIndex.value = max(0, min(tv.uris.size - 1, index))
     }
 
@@ -92,6 +94,9 @@ class TVModel(var tv: TV) : ViewModel() {
         get() = _videoIndex.value ?: 0
 
     fun getVideoUrl(): String? {
+        if (!resolvedVideoUrl.isNullOrBlank()) {
+            return resolvedVideoUrl
+        }
         if (videoIndexValue >= tv.uris.size) {
             return null
         }
@@ -268,11 +273,18 @@ class TVModel(var tv: TV) : ViewModel() {
     }
 
     fun nextVideo(): Boolean {
+        resolvedVideoUrl = null
         if (tv.uris.isEmpty()) {
             return false
         }
 
-        _videoIndex.value = (videoIndexValue + 1) % tv.uris.size
+        var nextIdx = (videoIndexValue + 1) % tv.uris.size
+        var loopCount = 0
+        while (tv.uris.getOrNull(nextIdx).isNullOrBlank() && loopCount < tv.uris.size) {
+            nextIdx = (nextIdx + 1) % tv.uris.size
+            loopCount++
+        }
+        _videoIndex.value = nextIdx
         sourceTypeList = listOf(
             SourceType.UNKNOWN,
         )
@@ -281,11 +293,18 @@ class TVModel(var tv: TV) : ViewModel() {
     }
 
     fun prevVideo(): Boolean {
+        resolvedVideoUrl = null
         if (tv.uris.isEmpty()) {
             return false
         }
 
-        _videoIndex.value = (videoIndexValue - 1 + tv.uris.size) % tv.uris.size
+        var prevIdx = (videoIndexValue - 1 + tv.uris.size) % tv.uris.size
+        var loopCount = 0
+        while (tv.uris.getOrNull(prevIdx).isNullOrBlank() && loopCount < tv.uris.size) {
+            prevIdx = (prevIdx - 1 + tv.uris.size) % tv.uris.size
+            loopCount++
+        }
+        _videoIndex.value = prevIdx
         sourceTypeList = listOf(
             SourceType.UNKNOWN,
         )

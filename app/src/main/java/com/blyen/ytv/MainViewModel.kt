@@ -267,11 +267,10 @@ class MainViewModel : ViewModel() {
 
             if (trimmedLine.startsWith("#EXTINF")) {
                 currentTV = TV()
-                val info = trimmedLine.split(",", limit = 2)
-                if (info.size >= 2) {
-                    currentTV = currentTV.copy(title = info.last().trim())
-                }
-                val extinf = info.firstOrNull() ?: ""
+                val commaIndex = trimmedLine.lastIndexOf(',')
+                if (commaIndex == -1) continue
+                currentTV = currentTV.copy(title = trimmedLine.substring(commaIndex + 1).trim())
+                val extinf = trimmedLine.substring(0, commaIndex)
                 val nameStart = extinf.indexOf("tvg-name=\"") + 10
                 val nameEnd = extinf.indexOf("\"", nameStart)
                 currentTV = currentTV.copy(
@@ -328,15 +327,7 @@ class MainViewModel : ViewModel() {
         }
 
         return webviewMap.values.mapIndexed { index, tvs ->
-            val uris = tvs.flatMap { it.uris }.distinct().sortedByDescending { uri ->
-                            when {
-                                uri.contains("223.112.114.228") -> 100
-                                uri.contains("219.147.245.238") -> 100
-                                uri.contains("120.198.95.220") -> -10
-                                uri.contains("124.228.160.112") -> -20
-                                else -> 0
-                            }
-                        }
+            val uris = tvs.flatMap { it.uris }.distinct()
             val first = tvs[0]
             TV(
                 id = first.id,
@@ -423,10 +414,46 @@ class MainViewModel : ViewModel() {
         }
 
         // 解析 webview 源：依赖 WebFragment 的 scriptMap + 注入脚本自动播放（只生成 TV，TVModel 在主线程构造）
+        val sportsGroup = "\u4f53\u80b2\u76f4\u64ad"
+        val sportsTvs = listOf(
+            TV(
+                name = "\u8db3\u7403\u76f4\u64ad",
+                title = "\u8db3\u7403\u76f4\u64ad",
+                group = sportsGroup,
+                uris = listOf(
+                    "https://www.360zbty.com/lives/2#1",
+                    "https://www.360zbty.com/lives/2#2",
+                    "https://www.360zbty.com/lives/2#3"
+                ),
+                playerType = PlayerType.IPTV
+            ),
+            TV(
+                name = "\u7bee\u7403\u76f4\u64ad",
+                title = "\u7bee\u7403\u76f4\u64ad",
+                group = sportsGroup,
+                uris = listOf(
+                    "https://www.360zbty.com/lives/3#1",
+                    "https://www.360zbty.com/lives/3#2",
+                    "https://www.360zbty.com/lives/3#3"
+                ),
+                playerType = PlayerType.IPTV
+            ),
+            TV(
+                name = "\u7efc\u5408\u76f4\u64ad",
+                title = "\u7efc\u5408\u76f4\u64ad",
+                group = sportsGroup,
+                uris = listOf(
+                    "https://www.360zbty.com/lives/99#1",
+                    "https://www.360zbty.com/lives/99#2",
+                    "https://www.360zbty.com/lives/99#3"
+                ),
+                playerType = PlayerType.IPTV
+            )
+        )
         val webviewList: List<TV> = parseWebviewLines(webviewLines)
 
         // 处理 IPTV 直播源
-        val iptvList: List<TV> = if (iptvLines.isNotEmpty()) {
+        val iptvList: List<TV> = (if (iptvLines.isNotEmpty()) {
             val iptvContent = iptvLines.joinToString("\n")
             when {
                 iptvContent.startsWith("[") -> {
@@ -458,11 +485,10 @@ class MainViewModel : ViewModel() {
                                 }
                             }
                             currentTV = TV()
-                            val info = trimmedLine.split(",", limit = 2)
-                            if (info.size < 2) continue
-                            currentTV = currentTV.copy(title = info.last().trim())
-
-                            val extinf = info.first()
+                            val commaIndex = trimmedLine.lastIndexOf(',')
+                            if (commaIndex == -1) continue
+                            currentTV = currentTV.copy(title = trimmedLine.substring(commaIndex + 1).trim())
+                            val extinf = trimmedLine.substring(0, commaIndex)
                             val nameStart = extinf.indexOf("tvg-name=\"") + 10
                             val nameEnd = extinf.indexOf("\"", nameStart)
                             currentTV = currentTV.copy(
@@ -532,15 +558,7 @@ class MainViewModel : ViewModel() {
                     }
 
                     tvMap.values.map { tvs ->
-                        val uris = tvs.flatMap { it.uris }.distinct().sortedByDescending { uri ->
-                            when {
-                                uri.contains("223.112.114.228") -> 100
-                                uri.contains("219.147.245.238") -> 100
-                                uri.contains("120.198.95.220") -> -10
-                                uri.contains("124.228.160.112") -> -20
-                                else -> 0
-                            }
-                        }
+                        val uris = tvs.flatMap { it.uris }.distinct()
                         TV(
                             id = -1,
                             name = tvs[0].name,
@@ -563,7 +581,7 @@ class MainViewModel : ViewModel() {
             }
         } else {
             emptyList()
-        }
+        }) + sportsTvs
 
         if (iptvList.isEmpty() && webviewList.isEmpty()) {
             Log.w(TAG, "str2Channels: Parsed TV list is empty")

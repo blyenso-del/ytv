@@ -162,7 +162,7 @@ class WebFragment : Fragment(), WebFragmentCallback {
                                 }
                             }
                         }
-                        if (uri?.path?.endsWith(".css") == true) {
+                        if (uri?.path?.endsWith(".css") == true && uri.host?.contains("360zbty") != true) {
                             return WebResourceResponse(
                                 "text/css",
                                 "utf-8",

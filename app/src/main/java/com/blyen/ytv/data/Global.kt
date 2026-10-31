@@ -42,6 +42,7 @@ object Global {
         "www.setv.sh.cn" to R.raw.ahtv1,
         "www.gdtv.cn" to R.raw.ahtv1,
         "www.kangbatv.com" to R.raw.ahtv1,
+        "m.360zbty.com" to R.raw.m360,
     )
 
     /** 分组级广告/干扰资源屏蔽：分组名 → URL 路径子串列表 */

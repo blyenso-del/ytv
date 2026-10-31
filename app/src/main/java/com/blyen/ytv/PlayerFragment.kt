@@ -56,6 +56,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.blyen.ytv.requests.HttpClient
+import com.blyen.ytv.requests.ZbtyResolver
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -383,14 +385,17 @@ class PlayerFragment : Fragment() {
             "LOAD TIMEOUT HARD KILL #${consecutiveLoadTimeouts}: ${tv?.tv?.title} state=${p?.playbackState} url=${tv?.getVideoUrl()}"
         )
         abortCurrentPlayback("load-timeout")
-        // 可再试一条线路
-        if (consecutiveLoadTimeouts < maxConsecutiveLoadTimeouts && tv != null && !tv.isLastVideo()) {
+        // 频道内多源循环容灾：超时自动循环切下一源，不中断停死
+        if (tv != null && tv.tv.uris.isNotEmpty()) {
             handler.postDelayed({
                 if (pendingPlayModel != null) return@postDelayed
                 try {
-                    tv.nextVideo()
-                    tv.confirmVideoIndex()
-                    showSourceInfo(tv)
+                    if (tv.tv.uris.size > 1) {
+                        tv.nextVideo()
+                        tv.confirmVideoIndex()
+                        showSourceInfo(tv)
+                    }
+                    tv.retryTimes = 0
                     play(tv, force = true)
                 } catch (e: Exception) {
                     Log.e(TAG, "timeout next line: ${e.message}")
@@ -398,15 +403,6 @@ class PlayerFragment : Fragment() {
             }, 300)
         } else {
             consecutiveLoadTimeouts = 0
-            handler.postDelayed({
-                try {
-                    tv?.setErrInfo(R.string.play_error.getString())
-                    if (isAdded && context != null) {
-                        Toast.makeText(requireContext(), "加载超时，请换台", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (_: Exception) {
-                }
-            }, 200)
         }
     }
 
@@ -870,24 +866,25 @@ class PlayerFragment : Fragment() {
                         TAG,
                         "PLAYBACK_ONLY recover: ${tv.tv.title} code=${error.errorCode} decoderStreak=$decoderFailStreak retry=${tv.retryTimes} idx=${tv.videoIndexValue}"
                     )
-                    // 解码/内存错误：少重试同 URL，尽快换线；不自动跳下一台（4K 连环拖死）
+                    // 解码/内存错误：少重试同 URL，尽快换线；循环切下一源，不自动跳下一台（4K 连环拖死）
                     if (isDecoderish && decoderFailStreak >= maxDecoderFailStreak) {
                         decoderFailStreak = 0
                         abortCurrentPlayback("decoder-fail")
-                        if (!tv.isLastVideo()) {
+                        if (tv.tv.uris.size > 1) {
                             tv.nextVideo()
                             tv.confirmVideoIndex()
                             showSourceInfo(tv)
                             tv.retryTimes = 0
-                            play(tv, force = true)
+                            handler.postDelayed({
+                                if (pendingPlayModel != null) return@postDelayed
+                                play(tv, force = true)
+                            }, 300)
                         } else {
-                            tv.setErrInfo(R.string.play_error.getString())
-                            try {
-                                if (isAdded && context != null) {
-                                    Toast.makeText(requireContext(), "解码失败，请手动换台", Toast.LENGTH_SHORT).show()
-                                }
-                            } catch (_: Exception) {
-                            }
+                            handler.postDelayed({
+                                if (pendingPlayModel != null) return@postDelayed
+                                tv.retryTimes = 0
+                                play(tv, force = true)
+                            }, 1000)
                         }
                         return
                     }
@@ -907,24 +904,24 @@ class PlayerFragment : Fragment() {
                         play(tv, force = true)
                         return
                     }
-                    // 2) 换下一条线路
-                    if (!tv.isLastVideo()) {
+                    // 2) 换下一条线路：频道内循环切换容灾，跳过无法播放的源，不卡死停住
+                    if (tv.tv.uris.size > 1) {
                         tv.nextVideo()
                         tv.confirmVideoIndex()
                         showSourceInfo(tv)
                         tv.retryTimes = 0
-                        play(tv, force = true)
+                        handler.postDelayed({
+                            if (pendingPlayModel != null) return@postDelayed
+                            play(tv, force = true)
+                        }, 300)
                         return
                     }
-                    // 3) 整台失败：停住提示，不自动连跳频道（切台必须用户可控）
-                    abortCurrentPlayback("all-fail")
-                    tv.setErrInfo(R.string.play_error.getString())
-                    try {
-                        if (isAdded && context != null) {
-                            Toast.makeText(requireContext(), "加载失败，请手动换台", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (_: Exception) {
-                    }
+                    // 3) 单线路频道失败：延迟 1 秒后自动重试，持续容灾，绝不弹全屏错误停死
+                    handler.postDelayed({
+                        if (pendingPlayModel != null) return@postDelayed
+                        tv.retryTimes = 0
+                        play(tv, force = true)
+                    }, 1000)
                     return
                 }
 
@@ -1516,9 +1513,39 @@ class PlayerFragment : Fragment() {
 
             val videoUrl = tvModel.tv.uris.getOrNull(tvModel.videoIndexValue)
             if (videoUrl.isNullOrBlank()) {
-                tvModel.setErrInfo(R.string.play_error.getString())
+                if (tvModel.tv.uris.any { it.isNotBlank() }) {
+                    tvModel.nextVideo()
+                    tvModel.confirmVideoIndex()
+                    showSourceInfo(tvModel)
+                    play(tvModel, force = true)
+                } else {
+                    tvModel.setErrInfo(R.string.play_error.getString())
+                }
                 return
             }
+
+            if (ZbtyResolver.is360Url(videoUrl)) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val resolved = ZbtyResolver.resolve(videoUrl, tvModel.videoIndexValue)
+                    withContext(Dispatchers.Main) {
+                        if (isStalePlay(generation) || !isAdded || _binding == null) return@withContext
+                        resolved.fold(
+                            onSuccess = { streamUrl ->
+                                tvModel.resolvedVideoUrl = streamUrl
+                                isPreparing = true
+                                dbg("playInternal (360 resolved): ${tvModel.tv.title} #${tvModel.tv.number} url=$streamUrl gen=$generation")
+                                startExoPlayback(tvModel, generation, streamUrl)
+                            },
+                            onFailure = { err ->
+                                dbg("360 resolve error: ${err.message}")
+                                tvModel.setErrInfo(err.message ?: R.string.play_error.getString())
+                            }
+                        )
+                    }
+                }
+                return
+            }
+
             isPreparing = true
             dbg("playInternal: ${tvModel.tv.title} #${tvModel.tv.number} url=$videoUrl gen=$generation")
             startExoPlayback(tvModel, generation, videoUrl)

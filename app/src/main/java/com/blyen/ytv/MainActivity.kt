@@ -1114,6 +1114,10 @@ class MainActivity : AppCompatActivity() {
             }
             KEYCODE_DPAD_UP, KEYCODE_CHANNEL_UP -> {
                 if (menuFragment.isAdded && !menuFragment.isHidden) {
+                    menuActive()
+                    if (menuFragment.view?.hasFocus() != true) {
+                        menuFragment.restoreFocus()
+                    }
                     return false
                 }
                 if (false) {
@@ -1125,6 +1129,10 @@ class MainActivity : AppCompatActivity() {
 
             KEYCODE_DPAD_DOWN, KEYCODE_CHANNEL_DOWN -> {
                 if (menuFragment.isAdded && !menuFragment.isHidden) {
+                    menuActive()
+                    if (menuFragment.view?.hasFocus() != true) {
+                        menuFragment.restoreFocus()
+                    }
                     return false
                 }
                 if (false) {
@@ -1137,6 +1145,16 @@ class MainActivity : AppCompatActivity() {
             KEYCODE_ENTER, KEYCODE_DPAD_CENTER -> {
                 if (channelFragment.isAdded && channelFragment.isVisible) {
                     channelFragment.playNow()
+                    return true
+                }
+                if (menuFragment.isAdded && !menuFragment.isHidden) {
+                    menuActive()
+                    val focusedView = menuFragment.view?.findFocus()
+                    if (focusedView != null) {
+                        focusedView.performClick()
+                    } else {
+                        menuFragment.restoreFocus()
+                    }
                     return true
                 }
                 // 新增：处理连续按确认键逻辑
@@ -1164,6 +1182,10 @@ class MainActivity : AppCompatActivity() {
 
             KEYCODE_DPAD_LEFT -> {
                 if (menuFragment.isAdded && !menuFragment.isHidden) {
+                    menuActive()
+                    if (menuFragment.view?.hasFocus() != true) {
+                        menuFragment.restoreFocus()
+                    }
                     return false
                 }
                 // 左键切上一源（多源频道；单源重试当前）
@@ -1173,6 +1195,10 @@ class MainActivity : AppCompatActivity() {
 
             KEYCODE_DPAD_RIGHT -> {
                 if (menuFragment.isAdded && !menuFragment.isHidden) {
+                    menuActive()
+                    if (menuFragment.view?.hasFocus() != true) {
+                        menuFragment.restoreFocus()
+                    }
                     return false
                 }
                 val currentTime = System.currentTimeMillis()

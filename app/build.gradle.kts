@@ -96,7 +96,7 @@ android {
 }
 
 fun getVersionName(): String {
-    return "0.5.5"
+    return "0.5.6"
 }
 
 fun getVersionCode(): Int {

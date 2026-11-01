@@ -29,6 +29,8 @@ class TVListAdapter(
 
     private var isVisible = false // 改名為 isVisible 避免衝突
     private var focused: View? = null
+    var lastFocusedPosition: Int = -1
+        private set
     private var focusRunnable: Runnable? = null
     private val application = context.applicationContext as YTVApplication
 
@@ -62,6 +64,10 @@ class TVListAdapter(
                     focus(true)
                     focused = view
                     isVisible = true
+                    val pos = adapterPosition
+                    if (pos != RecyclerView.NO_POSITION) {
+                        lastFocusedPosition = pos
+                    }
                 } else {
                     focus(false)
                 }

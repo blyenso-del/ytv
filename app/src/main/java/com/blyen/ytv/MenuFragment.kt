@@ -353,6 +353,34 @@ class MenuFragment : Fragment(), GroupAdapter.ItemListener, TVListAdapter.ItemLi
         (activity as MainActivity).menuActive()
     }
 
+    fun restoreFocus() {
+        if (!isAdded || isHidden || view == null) return
+        if (view?.hasFocus() == true) return
+
+        binding.group.isFocusable = true
+        binding.group.isFocusableInTouchMode = true
+        binding.list.isFocusable = true
+        binding.list.isFocusableInTouchMode = true
+        if (listAdapter.itemCount > 0) {
+            listAdapter.focusable(true)
+            groupAdapter.focusable(false)
+            binding.list.requestFocus()
+            val lastPos = listAdapter.lastFocusedPosition
+            val position = if (lastPos in 0 until listAdapter.itemCount) {
+                lastPos
+            } else {
+                viewModel.groupModel.getCurrentList()?.positionPlayingValue ?: 0
+            }
+            listAdapter.toPosition(position)
+        } else {
+            groupAdapter.focusable(true)
+            listAdapter.focusable(false)
+            binding.group.requestFocus()
+            val groupPosition = viewModel.groupModel.positionValue
+            groupAdapter.scrollToPositionAndSelect(groupPosition)
+        }
+    }
+
     private fun requestFocus() {
         binding.group.isFocusable = true
         binding.group.isFocusableInTouchMode = true

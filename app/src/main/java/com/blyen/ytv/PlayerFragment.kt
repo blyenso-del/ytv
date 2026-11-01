@@ -509,6 +509,14 @@ class PlayerFragment : Fragment() {
         }
     }
 
+    /** 检查菜单或选择面板等交互式浮层是否在前台显示，避免切源/起播抢焦或破坏层级 */
+    private fun isOverlayShowing(): Boolean {
+        val mainActivity = activity as? MainActivity ?: return false
+        val menuShowing = mainActivity.menuFragment.let { it.isAdded && !it.isHidden }
+        val sourceShowing = mainActivity.sourceSelectFragment.let { it.isAdded && !it.isHidden && it.isVisible }
+        return menuShowing || sourceShowing
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -1144,28 +1152,39 @@ class PlayerFragment : Fragment() {
             return
         }
         val app = YTVApplication.getInstance()
+        val overlayShowing = isOverlayShowing()
         if (tvModel?.tv?.playerType == PlayerType.WEBVIEW) {
             // WEBVIEW：webView 恒铺满，切到前台
             binding.webView.visibility = View.VISIBLE
             binding.playerView.visibility = View.GONE
-            binding.webView.bringToFront()
-            bringOverlaysToFront()
+            if (!overlayShowing) {
+                binding.webView.bringToFront()
+                bringOverlaysToFront()
+            }
             currentWebFragment()?.updateWebViewLayout()
-            binding.webView.requestFocus()
+            if (!overlayShowing) {
+                binding.webView.requestFocus()
+            }
             binding.webView.isFocusable = true
             binding.webView.isFocusableInTouchMode = true
             binding.root.requestLayout()
-            binding.root.requestFocus()
+            if (!overlayShowing) {
+                binding.root.requestFocus()
+            }
             return
         }
         updatePlayerViewLayout()
         binding.playerView.visibility = View.VISIBLE
-        binding.playerView.requestFocus()
+        if (!overlayShowing) {
+            binding.playerView.requestFocus()
+        }
         binding.playerView.isFocusable = true
         binding.playerView.isFocusableInTouchMode = true
         // 强制刷新整个布局
         binding.root.requestLayout()
-        binding.root.requestFocus()
+        if (!overlayShowing) {
+            binding.root.requestFocus()
+        }
         // 验证窗口尺寸
         val displayMetrics = resources.displayMetrics
         Log.d(TAG, "onFullScreenModeChanged: fullScreen=${SP.fullScreenMode}, videoWidthPx=${app.videoWidthPx()}, videoHeightPx=${app.videoHeightPx()}, screenWidth=${displayMetrics.widthPixels}, screenHeight=${displayMetrics.heightPixels}")
@@ -1484,7 +1503,9 @@ class PlayerFragment : Fragment() {
                 Log.e(TAG, "Failed to load WebFragment: ${e.message}")
                 tvModel.setErrInfo(R.string.play_error.getString())
             }
-            binding.webView.requestFocus()
+            if (!isOverlayShowing()) {
+                binding.webView.requestFocus()
+            }
             return
         }
 
@@ -1501,13 +1522,18 @@ class PlayerFragment : Fragment() {
                     }
                 }
             }
+            val overlayShowing = isOverlayShowing()
             binding.playerView.visibility = View.VISIBLE
             // 对齐 GitHub IPTV：ALWAYS；起播慢时可见转圈（比 WHEN_PLAYING 更贴近上游）
             binding.playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-            binding.playerView.bringToFront()
-            bringOverlaysToFront()
+            if (!overlayShowing) {
+                binding.playerView.bringToFront()
+                bringOverlaysToFront()
+            }
             updatePlayerViewLayout()
-            binding.playerView.requestFocus()
+            if (!overlayShowing) {
+                binding.playerView.requestFocus()
+            }
 
             if (isStalePlay(generation)) return
 

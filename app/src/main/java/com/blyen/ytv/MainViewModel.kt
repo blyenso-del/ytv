@@ -420,33 +420,21 @@ class MainViewModel : ViewModel() {
                 name = "\u8db3\u7403\u76f4\u64ad",
                 title = "\u8db3\u7403\u76f4\u64ad",
                 group = sportsGroup,
-                uris = listOf(
-                    "https://www.360zbty.com/lives/2#1",
-                    "https://www.360zbty.com/lives/2#2",
-                    "https://www.360zbty.com/lives/2#3"
-                ),
+                uris = (1..10).map { "https://www.360zbty.com/lives/2#$it" },
                 playerType = PlayerType.IPTV
             ),
             TV(
                 name = "\u7bee\u7403\u76f4\u64ad",
                 title = "\u7bee\u7403\u76f4\u64ad",
                 group = sportsGroup,
-                uris = listOf(
-                    "https://www.360zbty.com/lives/3#1",
-                    "https://www.360zbty.com/lives/3#2",
-                    "https://www.360zbty.com/lives/3#3"
-                ),
+                uris = (1..10).map { "https://www.360zbty.com/lives/3#$it" },
                 playerType = PlayerType.IPTV
             ),
             TV(
                 name = "\u7efc\u5408\u76f4\u64ad",
                 title = "\u7efc\u5408\u76f4\u64ad",
                 group = sportsGroup,
-                uris = listOf(
-                    "https://www.360zbty.com/lives/99#1",
-                    "https://www.360zbty.com/lives/99#2",
-                    "https://www.360zbty.com/lives/99#3"
-                ),
+                uris = (1..10).map { "https://www.360zbty.com/lives/99#$it" },
                 playerType = PlayerType.IPTV
             )
         )

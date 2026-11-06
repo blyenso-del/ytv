@@ -1351,10 +1351,17 @@ class PlayerFragment : Fragment() {
 
         val totalSources = tvModel.tv.uris.filter { it.isNotBlank() }.size
         val sourceIndex = tvModel.videoIndexValue + 1
+        val curUrl = tvModel.tv.uris.getOrNull(tvModel.videoIndexValue)
+        val curMatch = if (ZbtyResolver.is360Url(curUrl)) ZbtyResolver.getCachedMatchName(curUrl, tvModel.videoIndexValue) else null
+        val toastText = if (!curMatch.isNullOrBlank()) {
+            "线路 $sourceIndex / $totalSources: $curMatch"
+        } else {
+            "线路 $sourceIndex / $totalSources"
+        }
         try {
             val toast = Toast.makeText(
                 requireContext(),
-                "线路 $sourceIndex / $totalSources",
+                toastText,
                 Toast.LENGTH_LONG
             )
             val textView = toast.view?.findViewById<TextView>(android.R.id.message)
@@ -1552,15 +1559,23 @@ class PlayerFragment : Fragment() {
 
             if (ZbtyResolver.is360Url(videoUrl)) {
                 lifecycleScope.launch(Dispatchers.IO) {
-                    val resolved = ZbtyResolver.resolve(videoUrl, tvModel.videoIndexValue)
+                    val resolved = ZbtyResolver.resolveWithInfo(videoUrl, tvModel.videoIndexValue)
                     withContext(Dispatchers.Main) {
                         if (isStalePlay(generation) || !isAdded || _binding == null) return@withContext
                         resolved.fold(
-                            onSuccess = { streamUrl ->
+                            onSuccess = { res ->
+                                val streamUrl = res.streamUrl
                                 tvModel.resolvedVideoUrl = streamUrl
                                 isPreparing = true
-                                dbg("playInternal (360 resolved): ${tvModel.tv.title} #${tvModel.tv.number} url=$streamUrl gen=$generation")
+                                dbg("playInternal (360 resolved): ${tvModel.tv.title} #${tvModel.tv.number} url=$streamUrl gen=$generation match=${res.matchName}")
                                 startExoPlayback(tvModel, generation, streamUrl)
+                                if (res.matchName.isNotBlank()) {
+                                    (activity as? MainActivity)?.showSourceInfo(
+                                        tvModel.videoIndexValue + 1,
+                                        tvModel.tv.uris.count { it.isNotBlank() },
+                                        res.matchName
+                                    )
+                                }
                             },
                             onFailure = { err ->
                                 dbg("360 resolve error: ${err.message}")
@@ -1904,7 +1919,9 @@ class PlayerFragment : Fragment() {
     private fun showSourceInfo(tv: TVModel) {
         val total = tv.tv.uris.count { it.isNotBlank() }
         val cur = tv.videoIndexValue + 1
-        (activity as? MainActivity)?.showSourceInfo(cur, total)
+        val curUrl = tv.tv.uris.getOrNull(tv.videoIndexValue)
+        val curMatch = if (ZbtyResolver.is360Url(curUrl)) ZbtyResolver.getCachedMatchName(curUrl, tv.videoIndexValue) else null
+        (activity as? MainActivity)?.showSourceInfo(cur, total, curMatch)
     }
 
     companion object {

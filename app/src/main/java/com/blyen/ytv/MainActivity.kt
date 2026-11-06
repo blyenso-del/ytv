@@ -27,6 +27,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.blyen.ytv.requests.ZbtyResolver
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import kotlin.math.abs
@@ -913,7 +914,9 @@ class MainActivity : AppCompatActivity() {
         tvModel.nextVideo()
         tvModel.confirmVideoIndex()
         playerFragment.play(tvModel, force = true)
-        showSourceInfo(tvModel.videoIndexValue + 1, urls.size)
+        val curUrl = urls.getOrNull(tvModel.videoIndexValue)
+        val curMatch = if (ZbtyResolver.is360Url(curUrl)) ZbtyResolver.getCachedMatchName(curUrl, tvModel.videoIndexValue) else null
+        showSourceInfo(tvModel.videoIndexValue + 1, urls.size, curMatch)
         Log.d(TAG, "sourceUp: switched to source ${tvModel.videoIndexValue + 1}, uris: ${tvModel.tv.uris.size}")
     }
 
@@ -956,14 +959,21 @@ class MainActivity : AppCompatActivity() {
         tvModel.prevVideo()
         tvModel.confirmVideoIndex()
         playerFragment.play(tvModel, force = true)
-        showSourceInfo(tvModel.videoIndexValue + 1, urls.size)
+        val curUrlDown = urls.getOrNull(tvModel.videoIndexValue)
+        val curMatchDown = if (ZbtyResolver.is360Url(curUrlDown)) ZbtyResolver.getCachedMatchName(curUrlDown, tvModel.videoIndexValue) else null
+        showSourceInfo(tvModel.videoIndexValue + 1, urls.size, curMatchDown)
         Log.d(TAG, "sourceDown: switched to source ${tvModel.videoIndexValue + 1}, uris: ${tvModel.tv.uris.size}")
     }
 
-    fun showSourceInfo(sourceIndex: Int, totalSources: Int) {
+    fun showSourceInfo(sourceIndex: Int, totalSources: Int, matchName: String? = null) {
+        val text = if (!matchName.isNullOrBlank()) {
+            "线路 $sourceIndex / $totalSources: $matchName"
+        } else {
+            "线路 $sourceIndex / $totalSources"
+        }
         val toast = Toast.makeText(
             this,
-            "线路 $sourceIndex / $totalSources",
+            text,
             Toast.LENGTH_SHORT
         )
         val textView = toast.view?.findViewById<TextView>(android.R.id.message)

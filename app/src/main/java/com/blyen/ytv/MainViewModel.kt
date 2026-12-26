@@ -17,6 +17,7 @@ import com.blyen.ytv.models.TVGroupModel
 import com.blyen.ytv.models.TVListModel
 import com.blyen.ytv.models.TVModel
 import com.blyen.ytv.requests.HttpClient
+import com.blyen.ytv.requests.HuyaResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -394,13 +395,19 @@ class MainViewModel : ViewModel() {
                 iptvLines.add(trimmedLine)
                 lastWasExtinf = true
             } else if (trimmedLine.startsWith("webview://")) {
-                // 连同前一条 #EXTINF 一起转到 webview 段
-                if (lastWasExtinf && iptvLines.isNotEmpty() && iptvLines.last().startsWith("#EXTINF")) {
-                    webviewLines.add(iptvLines.removeAt(iptvLines.lastIndex))
+                if (HuyaResolver.isHuyaUrl(trimmedLine)) {
+                    // 虎牙 webview 源转为 IPTV 源，起播时由 HuyaResolver 实时解码为 HLS/FLV
+                    iptvLines.add(HuyaResolver.stripWebviewPrefix(trimmedLine))
+                    lastWasExtinf = false
+                } else {
+                    // 连同前一条 #EXTINF 一起转到 webview 段
+                    if (lastWasExtinf && iptvLines.isNotEmpty() && iptvLines.last().startsWith("#EXTINF")) {
+                        webviewLines.add(iptvLines.removeAt(iptvLines.lastIndex))
+                    }
+                    webviewLines.add(trimmedLine)
+                    webviewSkipped++
+                    lastWasExtinf = false
                 }
-                webviewLines.add(trimmedLine)
-                webviewSkipped++
-                lastWasExtinf = false
             } else if (trimmedLine.startsWith("#EXTVLCOPT")) {
                 iptvLines.add(trimmedLine)
                 lastWasExtinf = false

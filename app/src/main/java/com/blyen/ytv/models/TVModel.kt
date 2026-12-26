@@ -156,13 +156,29 @@ class TVModel(var tv: TV) : ViewModel() {
             if (userAgent.isEmpty()) {
                 userAgent = defaultHeaders["User-Agent"] ?: ""
             }
+            val lowerUrl = it.lowercase()
+            val rawUrl = tv.uris.getOrNull(videoIndexValue)?.lowercase().orEmpty()
+            // 针对 360 体育 / 虎牙等防盗链推流域名，自动注入 Referer，防止 CDN 返回 403 Forbidden
+            if (lowerUrl.contains("360-pull") || lowerUrl.contains("360zbty") || lowerUrl.contains("dyvosw.com") || lowerUrl.contains("yjhl7.com") || rawUrl.contains("360zbty")) {
+                if (!defaultHeaders.containsKey("Referer") && !defaultHeaders.containsKey("referer")) {
+                    defaultHeaders["Referer"] = "https://www.360zbty.com/"
+                }
+            } else if (lowerUrl.contains("huya.com") || lowerUrl.contains("huyagame.cn") || rawUrl.contains("huya.com")) {
+                if (!defaultHeaders.containsKey("Referer") && !defaultHeaders.containsKey("referer")) {
+                    defaultHeaders["Referer"] = "https://www.huya.com/"
+                }
+                userAgent = "HYSDK(Android,30000002)"
+                defaultHeaders["User-Agent"] = userAgent
+            }
             okHttpDataSource.setDefaultRequestProperties(defaultHeaders)
 
             _httpDataSource = okHttpDataSource
 
             val lowerPath = path.lowercase()
-            val lowerUrl = it.lowercase()
-            sourceTypeList = if (lowerPath.endsWith(".m3u8") || lowerUrl.contains("m3u8")
+            sourceTypeList = if (lowerPath.endsWith(".flv") || lowerUrl.contains(".flv?") || lowerUrl.contains(".flv&")) {
+                // FLV 渐进式流直接走 Progressive，避免被 cdn 等域名规则误判为 HLS
+                listOf(SourceType.PROGRESSIVE)
+            } else if (lowerPath.endsWith(".m3u8") || lowerUrl.contains("m3u8")
                 || lowerUrl.contains("mpegurl")
                 || hostLooksLikeLiveHls(uri.host)
             ) {

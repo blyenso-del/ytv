@@ -56,6 +56,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.blyen.ytv.requests.HttpClient
+import com.blyen.ytv.requests.HuyaResolver
 import com.blyen.ytv.requests.ZbtyResolver
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -384,7 +385,19 @@ class PlayerFragment : Fragment() {
             TAG,
             "LOAD TIMEOUT HARD KILL #${consecutiveLoadTimeouts}: ${tv?.tv?.title} state=${p?.playbackState} url=${tv?.getVideoUrl()}"
         )
+        val endedBeforeAbort = p?.playbackState == Player.STATE_ENDED
         abortCurrentPlayback("load-timeout")
+        val rawUri = tv?.tv?.uris?.getOrNull(tv.videoIndexValue)
+        if (tv != null && rawUri != null && HuyaResolver.isHuyaUrl(rawUri) && endedBeforeAbort) {
+            HuyaResolver.invalidate(rawUri)
+            consecutiveLoadTimeouts = 0
+            handler.postDelayed({
+                if (pendingPlayModel != null) return@postDelayed
+                tv.retryTimes = 0
+                play(tv, force = true)
+            }, 100)
+            return
+        }
         // 频道内多源循环容灾：超时自动循环切下一源，不中断停死
         if (tv != null && tv.tv.uris.isNotEmpty()) {
             handler.postDelayed({
@@ -758,6 +771,24 @@ class PlayerFragment : Fragment() {
 
                 val currentTime = System.currentTimeMillis()
 
+                if (state == Player.STATE_ENDED) {
+                    val rawUri = tvModel?.tv?.uris?.getOrNull(tvModel!!.videoIndexValue)
+                    if (rawUri != null && HuyaResolver.isHuyaUrl(rawUri)) {
+                        HuyaResolver.invalidate(rawUri)
+                        bufferingStartTime = 0L
+                        bufferingCount = 0
+                        bufferingTimestamps.clear()
+                        lastBufferingTime = 0L
+                        playbackStartTime = 0L
+                        lastStopTime = 0L
+                        if (!isInPictureInPictureMode) {
+                            Log.w(TAG, "${tvModel!!.tv.title} huya ended, auto-renewing")
+                            play(tvModel!!, force = true)
+                        }
+                        return
+                    }
+                }
+
                 // 检查是否处于播放稳定期（启动或切换源后10秒内不监控缓冲）
                 if (currentTime - playbackStartTime < stablePlaybackThreshold) {
                     if (state == Player.STATE_READY) {
@@ -817,6 +848,16 @@ class PlayerFragment : Fragment() {
                     playbackStartTime = 0L
                     lastStopTime = currentTime // 记录停止时间
                     Log.w(TAG, "${tvModel!!.tv.title} playback ended, marking for retry, lastStopTime=$lastStopTime, cooldownRemaining=${if (currentTime - lastSwitchTime < retryCooldown) retryCooldown - (currentTime - lastSwitchTime) else 0}")
+                    val rawUri = tvModel?.tv?.uris?.getOrNull(tvModel!!.videoIndexValue)
+                    if (rawUri != null && HuyaResolver.isHuyaUrl(rawUri)) {
+                        HuyaResolver.invalidate(rawUri)
+                        lastStopTime = 0L
+                        if (!isInPictureInPictureMode) {
+                            Log.w(TAG, "${tvModel!!.tv.title} huya ended, auto-renewing")
+                            play(tvModel!!, force = true)
+                        }
+                        return
+                    }
                     // 优化：立即触发重试
                     if (!isInPictureInPictureMode) {
                         Log.w(TAG, "${tvModel!!.tv.title} ended, retrying immediately")
@@ -897,6 +938,19 @@ class PlayerFragment : Fragment() {
                         return
                     }
                     // 1) 先试同 URL 换协议类型（HLS→PROGRESSIVE）；解码类错误跳过
+                    val rawUri = tv.tv.uris.getOrNull(tv.videoIndexValue)
+                    val isHuyaSource = HuyaResolver.isHuyaUrl(rawUri)
+                    if (isHuyaSource && rawUri != null) {
+                        HuyaResolver.invalidate(rawUri)
+                        val is403 = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
+                                (error.cause?.message?.contains("403") == true)
+                        if (everPlayedCurrent && is403) {
+                            // 虎牙 HLS 签名短时效 403 兜底：若拦截器未能续签，则原地重启续签
+                            Log.w(TAG, "Huya 403 auto-renew: ${tv.tv.title}")
+                            play(tv, force = true)
+                            return
+                        }
+                    }
                     if (!isDecoderish && tv.retryTimes < 2 && tv.sourceTypeListSize() > 1) {
                         tv.nextSourceType()
                         tv.retryTimes++
@@ -1579,6 +1633,28 @@ class PlayerFragment : Fragment() {
                             },
                             onFailure = { err ->
                                 dbg("360 resolve error: ${err.message}")
+                                tvModel.setErrInfo(err.message ?: R.string.play_error.getString())
+                            }
+                        )
+                    }
+                }
+                return
+            }
+
+            if (HuyaResolver.isHuyaUrl(videoUrl)) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val resolved = HuyaResolver.resolve(videoUrl)
+                    withContext(Dispatchers.Main) {
+                        if (isStalePlay(generation) || !isAdded || _binding == null) return@withContext
+                        resolved.fold(
+                            onSuccess = { streamUrl ->
+                                tvModel.resolvedVideoUrl = streamUrl
+                                isPreparing = true
+                                dbg("playInternal (huya resolved): ${tvModel.tv.title} #${tvModel.tv.number} url=$streamUrl gen=$generation")
+                                startExoPlayback(tvModel, generation, streamUrl)
+                            },
+                            onFailure = { err ->
+                                dbg("huya resolve error: ${err.message}")
                                 tvModel.setErrInfo(err.message ?: R.string.play_error.getString())
                             }
                         )

@@ -330,11 +330,14 @@ object ZbtyResolver {
                         continue
                     }
 
-                    var s = if (item.has("stream")) item.get("stream").asString else null
-                    if (s.isNullOrBlank() && item.has("screen_url_m3u8")) {
-                        s = item.get("screen_url_m3u8").asString
+                    // 优先采用专为 TV 端设计的推流 screen_url_m3u8（无防盗链限制），其次再使用 stream / url
+                    var s = if (item.has("screen_url_m3u8") && !item.get("screen_url_m3u8").isJsonNull) {
+                        item.get("screen_url_m3u8").asString
+                    } else null
+                    if (s.isNullOrBlank() && item.has("stream") && !item.get("stream").isJsonNull) {
+                        s = item.get("stream").asString
                     }
-                    if (s.isNullOrBlank() && item.has("url")) {
+                    if (s.isNullOrBlank() && item.has("url") && !item.get("url").isJsonNull) {
                         s = item.get("url").asString
                     }
                     if (!s.isNullOrBlank() && (s.startsWith("http://") || s.startsWith("https://"))) {
@@ -460,7 +463,13 @@ object ZbtyResolver {
 
             if (data.has("detail") && data.get("detail").isJsonObject) {
                 val detail = data.getAsJsonObject("detail")
-                if (detail.has("stream")) {
+                if (detail.has("screen_url_m3u8") && !detail.get("screen_url_m3u8").isJsonNull) {
+                    val s = detail.get("screen_url_m3u8").asString
+                    if (s.isNotBlank() && (s.startsWith("http://") || s.startsWith("https://"))) {
+                        streamUrl = s
+                    }
+                }
+                if (streamUrl.isNullOrBlank() && detail.has("stream") && !detail.get("stream").isJsonNull) {
                     val s = detail.get("stream").asString
                     if (s.isNotBlank() && (s.startsWith("http://") || s.startsWith("https://"))) {
                         streamUrl = s
@@ -479,18 +488,26 @@ object ZbtyResolver {
                 for (item in moreArray) {
                     if (item.isJsonObject) {
                         val moreObj = item.asJsonObject
-                        if (moreObj.has("stream")) {
+                        if (moreObj.has("screen_url_m3u8") && !moreObj.get("screen_url_m3u8").isJsonNull) {
+                            val s = moreObj.get("screen_url_m3u8").asString
+                            if (s.isNotBlank() && (s.startsWith("http://") || s.startsWith("https://"))) {
+                                streamUrl = s
+                            }
+                        }
+                        if (streamUrl.isNullOrBlank() && moreObj.has("stream") && !moreObj.get("stream").isJsonNull) {
                             val s = moreObj.get("stream").asString
                             if (s.isNotBlank() && (s.startsWith("http://") || s.startsWith("https://"))) {
                                 streamUrl = s
-                                if (homeTeam.isEmpty() && moreObj.has("home_team_zh") && !moreObj.get("home_team_zh").isJsonNull) {
-                                    homeTeam = moreObj.get("home_team_zh").asString.trim()
-                                }
-                                if (awayTeam.isEmpty() && moreObj.has("away_team_zh") && !moreObj.get("away_team_zh").isJsonNull) {
-                                    awayTeam = moreObj.get("away_team_zh").asString.trim()
-                                }
-                                break
                             }
+                        }
+                        if (!streamUrl.isNullOrBlank()) {
+                            if (homeTeam.isEmpty() && moreObj.has("home_team_zh") && !moreObj.get("home_team_zh").isJsonNull) {
+                                homeTeam = moreObj.get("home_team_zh").asString.trim()
+                            }
+                            if (awayTeam.isEmpty() && moreObj.has("away_team_zh") && !moreObj.get("away_team_zh").isJsonNull) {
+                                awayTeam = moreObj.get("away_team_zh").asString.trim()
+                            }
+                            break
                         }
                     }
                 }

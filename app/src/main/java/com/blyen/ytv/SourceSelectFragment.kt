@@ -19,8 +19,11 @@ import com.blyen.ytv.data.PlayerType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
 import androidx.appcompat.widget.SwitchCompat
@@ -358,21 +361,26 @@ class SourceSelectFragment : Fragment() {
 
             if (url.endsWith(".m3u8")) {
                 try {
-                    val content = URL(url).readText()
-                    val subUrlPattern = Pattern.compile("""^(?!#)(http[s]?://.*\.ts)$""", Pattern.MULTILINE)
-                    val matcher = subUrlPattern.matcher(content)
-                    if (matcher.find()) {
-                        val segmentUrl = matcher.group(1)
-                        val segmentStart = System.nanoTime()
-                        val segmentConnection = URL(segmentUrl).openConnection() as java.net.HttpURLConnection
-                        segmentConnection.connectTimeout = 3000
-                        segmentConnection.readTimeout = 3000
-                        segmentConnection.connect()
-                        segmentConnection.inputStream.close()
-                        segmentConnection.disconnect()
-                        val segmentDuration = (System.nanoTime() - segmentStart) / 1_000_000
-                        //Log.d("SourceSelectFragment", "fetchPing: Segment URL=$segmentUrl, duration=$segmentDuration ms")
-                        return@withContext maxOf(avgPing, segmentDuration.toInt())
+                    val content = readTextBounded(url)
+                    if (content.isNotEmpty()) {
+                        val subUrlPattern = Pattern.compile("""^(?!#)(http[s]?://.*\.ts)$""", Pattern.MULTILINE)
+                        val matcher = subUrlPattern.matcher(content)
+                        if (matcher.find()) {
+                            val segmentUrl = matcher.group(1)
+                            val segmentStart = System.nanoTime()
+                            val segmentConnection = URL(segmentUrl).openConnection() as HttpURLConnection
+                            try {
+                                segmentConnection.connectTimeout = 3000
+                                segmentConnection.readTimeout = 3000
+                                segmentConnection.connect()
+                                segmentConnection.inputStream.close()
+                            } finally {
+                                segmentConnection.disconnect()
+                            }
+                            val segmentDuration = (System.nanoTime() - segmentStart) / 1_000_000
+                            //Log.d("SourceSelectFragment", "fetchPing: Segment URL=$segmentUrl, duration=$segmentDuration ms")
+                            return@withContext maxOf(avgPing, segmentDuration.toInt())
+                        }
                     }
                 } catch (e: Exception) {
                     //Log.w("SourceSelectFragment", "fetchPing: Failed to fetch M3U8 segment for URL=$url, error=${e.message}")
@@ -389,6 +397,36 @@ class SourceSelectFragment : Fragment() {
         } catch (e: Exception) {
             //Log.e("SourceSelectFragment", "fetchPing: Failed for URL=$url, error=${e.message}")
             -1
+        }
+    }
+
+    /**
+     * Bounded M3U8 playlist fetch so non-playlist or redirected live streams cannot trigger OOM.
+     */
+    private fun kotlinx.coroutines.CoroutineScope.readTextBounded(
+        url: String,
+        maxBytes: Int = 128 * 1024
+    ): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 3000
+            connection.readTimeout = 3000
+            if (connection.responseCode !in 200..299) return ""
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            connection.inputStream.use { input ->
+                var total = 0
+                while (isActive && total < maxBytes) {
+                    val toRead = minOf(buffer.size, maxBytes - total)
+                    val read = input.read(buffer, 0, toRead)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    total += read
+                }
+            }
+            return out.toString(Charsets.UTF_8.name())
+        } finally {
+            connection.disconnect()
         }
     }
 

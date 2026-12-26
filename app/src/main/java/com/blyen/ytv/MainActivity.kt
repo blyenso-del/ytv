@@ -166,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                     .add(R.id.main_browse_fragment, channelFragment)
                     .add(R.id.main_browse_fragment, menuFragment)
                     .add(R.id.main_browse_fragment, sourceSelectFragment)
+                    .hide(playerFragment)
                     .hide(infoFragment)
                     .hide(channelFragment)
                     .hide(menuFragment)
@@ -180,6 +181,7 @@ class MainActivity : AppCompatActivity() {
                     .add(R.id.main_browse_fragment, channelFragment)
                     .add(R.id.main_browse_fragment, menuFragment)
                     .add(R.id.main_browse_fragment, sourceSelectFragment)
+                    .hide(playerFragment)
                     .hide(infoFragment)
                     .hide(channelFragment)
                     .hide(menuFragment)
@@ -217,6 +219,8 @@ class MainActivity : AppCompatActivity() {
 
                 if (!ok) {
                     Log.w(TAG, "channelsOk wait timed out")
+                    hideFragment(loadingFragment)
+                    showFragment(playerFragment)
                     showFragment(menuFragment)
                     menuActive()
                     R.string.initialization_error.showToast()
